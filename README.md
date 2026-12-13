@@ -64,6 +64,20 @@ Users should be able to apply no filters, one filter, or several at once. The fr
 - Make sure the tests pass
 - If you have time left, make any additional improvements or refactoring you see fit
 
+## Implementation Notes
+
+### Assumptions
+
+- **Fine Date** filters by a range. Selecting the same day twice filters by a single day.
+- **Vehicle Registration** matches any part of the registration and ignores case and spaces.
+- Fines are sorted newest first, 10 per page.
+
+### Decisions
+
+- Filtering, sorting and paging run in the database query, so only one page of fines is loaded at a time.
+- Invalid filters return `400`. A search with no matches returns `200` with an empty list.
+- The API limits `pageSize` to 100, so one request can't ask for everything.
+
 ## Submission
 
 1. Commit all your changes and push them to your repository

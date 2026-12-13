@@ -45,26 +45,49 @@ The API will be available at:
 
 ### Endpoints
 
-#### Get All Fines
+#### Get Fines
 
-Retrieves a list of all fines in the system.
+Returns a page of fines, newest first.
 
 **Endpoint:** `GET /api/fines`
+
+Optional query parameters:
+
+- `fromDate` and `toDate` - date range, e.g. `2026-12-01`
+- `fineType` - number from the `FineType` enum, e.g. `2` for Parking
+- `vehicleRegNo` - full or partial registration
+- `page` - defaults to 1
+- `pageSize` - defaults to 10, max 100
+
+Example: `/api/fines?fineType=2&page=1`
 
 **Response:** `200 OK`
 
 ```json
-[
-  {
-    "id": 1,
-    "fineNo": "FN-2024-001",
-    "fineDate": "2024-12-01T00:00:00",
-    "fineType": "Parking",
-    "vehicleRegNo": "ABC123",
-    "vehicleDriverName": "John Doe"
-  }
-]
+{
+  "items": [
+    {
+      "id": 6,
+      "fineNo": "F006",
+      "fineDate": "2026-12-09T00:00:00",
+      "fineType": 2,
+      "vehicleRegNo": "MNO987",
+      "vehicleDriverName": "Lisa Anderson",
+      "customerName": "Bright Marketing Agency"
+    }
+  ],
+  "page": 1,
+  "pageSize": 10,
+  "totalCount": 25
+}
 ```
+
+**Other status codes**
+
+- `400 Bad Request` - a parameter is invalid, for example `fromDate` is after `toDate`
+- `500 Internal Server Error` - something unexpected went wrong
+
+If nothing matches, the API returns `200 OK` with an empty `items` list.
 
 ### Swagger Documentation
 
@@ -85,7 +108,7 @@ Interactive API documentation is available via Swagger UI when running in develo
 
 The API uses the following entities:
 
-- **FinesEntity** - Contains fine records with references to vehicles
+- **FinesEntity** - Contains fine records with references to vehicles and customers
 - **VehicleEntity** - Stores vehicle information (registration number, make, model, color, year, VIN, engine size, fuel type, insurance and MOT expiry dates)
 - **CustomerEntity** - Contains customer details (name, email, phone, address, date of birth, driver license number)
 

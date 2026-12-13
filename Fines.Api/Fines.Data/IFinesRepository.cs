@@ -1,6 +1,7 @@
-﻿using Fines.Data.Models;
+﻿using Fines.Core.Filters;
+using Fines.Data.Models;
 
 public interface IFinesRepository
 {
-    Task<IEnumerable<FinesEntity>> GetAllFinesAsync();
+    Task<FinesResult> GetFinesAsync(FinesFilter filter);
 }

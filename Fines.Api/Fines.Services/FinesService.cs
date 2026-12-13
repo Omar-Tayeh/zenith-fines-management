@@ -1,4 +1,5 @@
 ﻿using Fines.Core.Dtos;
+using Fines.Core.Filters;
 using Fines.Data.Models;
 
 namespace Fines.Services;
@@ -12,10 +13,17 @@ public class FinesService : IFinesService
         _finesRepository = finesRepository;
     }
 
-    public async Task<IEnumerable<FinesResponse>> GetFinesAsync()
+    public async Task<PagedFinesResponse> GetFinesAsync(FinesFilter filter)
     {
-        var fines = await _finesRepository.GetAllFinesAsync();
-        return fines.Select(MapToResponse);
+        var result = await _finesRepository.GetFinesAsync(filter);
+
+        return new PagedFinesResponse
+        {
+            Items = result.Fines.Select(MapToResponse),
+            Page = filter.Page,
+            PageSize = filter.PageSize,
+            TotalCount = result.TotalCount
+        };
     }
 
     private static FinesResponse MapToResponse(FinesEntity fine)
@@ -27,7 +35,8 @@ public class FinesService : IFinesService
             FineDate = fine.FineDate,
             FineType = fine.FineType,
             VehicleRegNo = fine.Vehicle.RegistrationNumber,
-            VehicleDriverName = fine.VehicleDriverName
+            VehicleDriverName = fine.VehicleDriverName,
+            CustomerName = fine.Customer.CompanyName
         };
     }
 }

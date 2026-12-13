@@ -1,4 +1,5 @@
 using Fines.Core.Enums;
+using Fines.Core.Filters;
 using Fines.Data.Models;
 using Fines.Services;
 using Moq;
@@ -21,16 +22,34 @@ namespace Fines.Tests
         {
             // Arrange
             var finesEntities = GetSampleFinesEntities();
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(finesEntities);
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FinesFilter>()))
+                .ReturnsAsync(new FinesResult { Fines = finesEntities, TotalCount = finesEntities.Count });
 
             // Act
-            var result = await _service.GetFinesAsync();
+            var result = await _service.GetFinesAsync(new FinesFilter());
 
             // Assert
-            var finesList = result.ToList();
+            var finesList = result.Items.ToList();
             Assert.NotNull(finesList);
             Assert.Equal(3, finesList.Count);
+            Assert.Equal(3, result.TotalCount);
+        }
+
+        [Fact]
+        public async Task GetFinesAsync_WhenCalled_ReturnsPageDetails()
+        {
+            // Arrange
+            var finesEntities = GetSampleFinesEntities();
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FinesFilter>()))
+                .ReturnsAsync(new FinesResult { Fines = finesEntities, TotalCount = 13 });
+
+            // Act
+            var result = await _service.GetFinesAsync(new FinesFilter { Page = 3, PageSize = 5 });
+
+            // Assert
+            Assert.Equal(3, result.Page);
+            Assert.Equal(5, result.PageSize);
+            Assert.Equal(13, result.TotalCount);
         }
 
         [Fact]
@@ -38,14 +57,14 @@ namespace Fines.Tests
         {
             // Arrange
             var finesEntities = GetSampleFinesEntities();
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(finesEntities);
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FinesFilter>()))
+                .ReturnsAsync(new FinesResult { Fines = finesEntities, TotalCount = finesEntities.Count });
 
             // Act
-            await _service.GetFinesAsync();
+            await _service.GetFinesAsync(new FinesFilter());
 
             // Assert
-            _mockRepository.Verify(repo => repo.GetAllFinesAsync(), Times.Once);
+            _mockRepository.Verify(repo => repo.GetFinesAsync(It.IsAny<FinesFilter>()), Times.Once);
         }
 
         [Fact]
@@ -72,38 +91,41 @@ namespace Fines.Tests
                     FineType = FineType.Speeding,
                     VehicleId = 1,
                     Vehicle = vehicle,
+                    CustomerId = 1,
+                    Customer = new CustomerEntity { Id = 1, CompanyName = "Acme Corporation Ltd" },
                     VehicleDriverName = "John Doe"
                 }
             };
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(finesEntities);
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FinesFilter>()))
+                .ReturnsAsync(new FinesResult { Fines = finesEntities, TotalCount = finesEntities.Count });
 
             // Act
-            var result = await _service.GetFinesAsync();
+            var result = await _service.GetFinesAsync(new FinesFilter());
 
             // Assert
-            var fine = result.First();
+            var fine = result.Items.First();
             Assert.Equal(1, fine.Id);
             Assert.Equal("FN-001", fine.FineNo);
             Assert.Equal(new DateTime(2024, 1, 15), fine.FineDate);
             Assert.Equal(FineType.Speeding, fine.FineType);
             Assert.Equal("ABC123", fine.VehicleRegNo);
             Assert.Equal("John Doe", fine.VehicleDriverName);
+            Assert.Equal("Acme Corporation Ltd", fine.CustomerName);
         }
 
         [Fact]
         public async Task GetFinesAsync_WhenNoFines_ReturnsEmptyCollection()
         {
             // Arrange
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(new List<FinesEntity>());
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FinesFilter>()))
+                .ReturnsAsync(new FinesResult());
 
             // Act
-            var result = await _service.GetFinesAsync();
+            var result = await _service.GetFinesAsync(new FinesFilter());
 
             // Assert
-            Assert.NotNull(result);
-            Assert.Empty(result);
+            Assert.Empty(result.Items);
+            Assert.Equal(0, result.TotalCount);
         }
 
         [Fact]
@@ -112,20 +134,20 @@ namespace Fines.Tests
             // Arrange
             var finesEntities = new List<FinesEntity>
             {
-                new FinesEntity { Id = 1, FineNo = "FN-001", FineDate = DateTime.Now, FineType = FineType.Speeding, VehicleId = 1, Vehicle = new VehicleEntity { Id = 1, RegistrationNumber = "REG1" }, VehicleDriverName = "Driver1" },
-                new FinesEntity { Id = 2, FineNo = "FN-002", FineDate = DateTime.Now, FineType = FineType.Parking, VehicleId = 2, Vehicle = new VehicleEntity { Id = 2, RegistrationNumber = "REG2" }, VehicleDriverName = "Driver2" },
-                new FinesEntity { Id = 3, FineNo = "FN-003", FineDate = DateTime.Now, FineType = FineType.RedLightViolation, VehicleId = 3, Vehicle = new VehicleEntity { Id = 3, RegistrationNumber = "REG3" }, VehicleDriverName = "Driver3" },
-                new FinesEntity { Id = 4, FineNo = "FN-004", FineDate = DateTime.Now, FineType = FineType.NoInsurance, VehicleId = 4, Vehicle = new VehicleEntity { Id = 4, RegistrationNumber = "REG4" }, VehicleDriverName = "Driver4" },
-                new FinesEntity { Id = 5, FineNo = "FN-005", FineDate = DateTime.Now, FineType = FineType.SeatBeltViolation, VehicleId = 5, Vehicle = new VehicleEntity { Id = 5, RegistrationNumber = "REG5" }, VehicleDriverName = "Driver5" }
+                new FinesEntity { Id = 1, FineNo = "FN-001", FineDate = DateTime.Now, FineType = FineType.Speeding, VehicleId = 1, Vehicle = new VehicleEntity { Id = 1, RegistrationNumber = "REG1" }, CustomerId = 1, Customer = new CustomerEntity { Id = 1, CompanyName = "Company 1" }, VehicleDriverName = "Driver1" },
+                new FinesEntity { Id = 2, FineNo = "FN-002", FineDate = DateTime.Now, FineType = FineType.Parking, VehicleId = 2, Vehicle = new VehicleEntity { Id = 2, RegistrationNumber = "REG2" }, CustomerId = 2, Customer = new CustomerEntity { Id = 2, CompanyName = "Company 2" }, VehicleDriverName = "Driver2" },
+                new FinesEntity { Id = 3, FineNo = "FN-003", FineDate = DateTime.Now, FineType = FineType.RedLightViolation, VehicleId = 3, Vehicle = new VehicleEntity { Id = 3, RegistrationNumber = "REG3" }, CustomerId = 3, Customer = new CustomerEntity { Id = 3, CompanyName = "Company 3" }, VehicleDriverName = "Driver3" },
+                new FinesEntity { Id = 4, FineNo = "FN-004", FineDate = DateTime.Now, FineType = FineType.NoInsurance, VehicleId = 4, Vehicle = new VehicleEntity { Id = 4, RegistrationNumber = "REG4" }, CustomerId = 4, Customer = new CustomerEntity { Id = 4, CompanyName = "Company 4" }, VehicleDriverName = "Driver4" },
+                new FinesEntity { Id = 5, FineNo = "FN-005", FineDate = DateTime.Now, FineType = FineType.SeatBeltViolation, VehicleId = 5, Vehicle = new VehicleEntity { Id = 5, RegistrationNumber = "REG5" }, CustomerId = 5, Customer = new CustomerEntity { Id = 5, CompanyName = "Company 5" }, VehicleDriverName = "Driver5" }
             };
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(finesEntities);
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FinesFilter>()))
+                .ReturnsAsync(new FinesResult { Fines = finesEntities, TotalCount = finesEntities.Count });
 
             // Act
-            var result = await _service.GetFinesAsync();
+            var result = await _service.GetFinesAsync(new FinesFilter());
 
             // Assert
-            var finesList = result.ToList();
+            var finesList = result.Items.ToList();
             Assert.Equal(FineType.Speeding, finesList[0].FineType);
             Assert.Equal(FineType.Parking, finesList[1].FineType);
             Assert.Equal(FineType.RedLightViolation, finesList[2].FineType);
@@ -137,11 +159,11 @@ namespace Fines.Tests
         public async Task GetFinesAsync_WhenRepositoryThrowsException_PropagatesException()
         {
             // Arrange
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FinesFilter>()))
                 .ThrowsAsync(new Exception("Database error"));
 
             // Act & Assert
-            await Assert.ThrowsAsync<Exception>(() => _service.GetFinesAsync());
+            await Assert.ThrowsAsync<Exception>(() => _service.GetFinesAsync(new FinesFilter()));
         }
 
         private static List<FinesEntity> GetSampleFinesEntities()
@@ -156,6 +178,8 @@ namespace Fines.Tests
                     FineType = FineType.Speeding,
                     VehicleId = 1,
                     Vehicle = new VehicleEntity { Id = 1, RegistrationNumber = "ABC123", Make = "Ford", Model = "Focus", Color = "Blue", Year = 2020 },
+                    CustomerId = 1,
+                    Customer = new CustomerEntity { Id = 1, CompanyName = "Company 1" },
                     VehicleDriverName = "John Doe"
                 },
                 new FinesEntity
@@ -166,6 +190,8 @@ namespace Fines.Tests
                     FineType = FineType.Parking,
                     VehicleId = 2,
                     Vehicle = new VehicleEntity { Id = 2, RegistrationNumber = "XYZ789", Make = "Volkswagen", Model = "Golf", Color = "Silver", Year = 2021 },
+                    CustomerId = 2,
+                    Customer = new CustomerEntity { Id = 2, CompanyName = "Company 2" },
                     VehicleDriverName = "Jane Smith"
                 },
                 new FinesEntity
@@ -176,6 +202,8 @@ namespace Fines.Tests
                     FineType = FineType.RedLightViolation,
                     VehicleId = 3,
                     Vehicle = new VehicleEntity { Id = 3, RegistrationNumber = "DEF456", Make = "BMW", Model = "3 Series", Color = "Black", Year = 2022 },
+                    CustomerId = 3,
+                    Customer = new CustomerEntity { Id = 3, CompanyName = "Company 3" },
                     VehicleDriverName = "Bob Johnson"
                 }
             };
